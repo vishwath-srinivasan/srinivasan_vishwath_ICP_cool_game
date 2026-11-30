@@ -59,6 +59,9 @@ class Player(Sprite): #creates class Player
         self.coins = 0
         self.points = 0
         self.cofric = -0.1
+        self.height_end = 0 #time when height powerup expires
+        self.speed_end = 0 #time when speed powerup expires
+        self.jump_pressed = False #jump key was pressed or not
     def load_images(self): #gets all frames to animate from for sprite
         self.frames_r = [self.spritesheet.get_image(0, 0, 50, 150), #idle
                          self.spritesheet.get_image(50, 0, 50, 150), #run 1
@@ -79,24 +82,34 @@ class Player(Sprite): #creates class Player
     def get_keys(self): #gets input to move Player
         # self.vel = vec(0,0)
         keys = pg.key.get_pressed()
-        if keys[self.controls["left"]]: #checks if left direction key is pressed for either player
-            self.acc.x = -PLAYER_ACC #makes player_speed negative on the x axis
+        now = pg.time.get_ticks()
+        jump_pressed = keys[self.controls["jump"]] #checks if jump key is currently pressed
+        acceleration = PLAYER_ACC #sets acceleration to default player acceleration
+        if now < self.speed_end: #checks if speed powerup is active
+            acceleration *= POWERUP_SPEED_MULT
+        if keys[self.controls["left"]]:
+            self.acc.x = -acceleration
             self.facing_left = True
-        if keys[self.controls["right"]]: #checks if right direction key is pressed for either player
-            self.acc.x = PLAYER_ACC #makes player_speed positive on x_axis
+        if keys[self.controls["right"]]:
+            self.acc.x = acceleration
             self.facing_left = False
-        if keys[self.controls["jump"]]: #checks if jump key is pressed for either player (up arrow/w key)
+        if jump_pressed and not self.jump_pressed: #only jumps when key is pressed once
             self.jump()
+        self.jump_pressed = jump_pressed #stores key state for next frame
     def on_ground(self): #checks if player is on the ground for jumping
         self.hit_rect.y += 2 #goes down 2 pixels
         hits = pg.sprite.spritecollide(self, self.game.all_walls, False, collide_hit_rect) #checks if there's collision
         self.hit_rect.y -= 2 #goes back up
         return bool(hits) #returns True/False for collision to determine if player is on ground or not
     def jump(self):
-        if self.on_ground() and not self.jumping:
+        #only allows jumping if player is on the ground and not currently jumping
+        if self.on_ground() and not self.jumping and self.vel.y >= 0:
             self.jumping = True
             self.jump_time = pg.time.get_ticks() #starts tracking jump time
-            self.vel.y = -PLAYER_JUMP #y velocity goes up
+            jump_height = PLAYER_JUMP #sets default jumping velocity
+            if self.jump_time < self.height_end: #checks if hieght powerup is active
+                jump_height *= POWERUP_HEIGHT_MULT #increases jumping velocity
+            self.vel.y = -jump_height #applies change in jumping velocity
     def is_jumping(self):
         if self.vel.y >= 0 and self.on_ground(): 
             self.jumping = False #if going back down, Player is not jumping --> jumping = False
@@ -129,6 +142,13 @@ class Player(Sprite): #creates class Player
             self.ball_anchor = (49 - bx, by) #moves ball on the other side (moving across x axis)
         else:
             self.ball_anchor = (bx, by) #sets ball_anchor to the appropriate position based on the player's frame
+    def get_powerup(self, powerup_type):
+        now = pg.time.get_ticks() #gets current time
+        #sets experiation time for collected powerup
+        if powerup_type == "height":
+            self.height_end = now + POWERUP_DURATION
+        elif powerup_type == "speed":
+            self.speed_end = now + POWERUP_DURATION
     def update(self):
         self.animate()
         self.is_jumping()
@@ -347,3 +367,39 @@ class Hoop(Sprite):
         front_rect = pg.Rect(round(fx), round(fy), round(fw), round(fh))
         self.front = self.image.subsurface(front_rect).copy()
         self.front_pos = (self.rect.left + front_rect.left, self.rect.top + front_rect.top)
+
+class Powerup(Sprite): #creates falling powerups
+    def __init__(self, game, x, y, powerup_type):
+        self.groups = game.all_sprites, game.all_powerups
+        Sprite.__init__(self, self.groups)
+        self.game = game
+        self.powerup_type = powerup_type #stores powerup type
+        self.spritesheet = pg.image.load(path.join(self.game.img_dir, "powerup_spritesheet.png")).convert_alpha() #loads transparent images
+        if self.powerup_type == "height":
+            self.image = self.spritesheet.subsurface((0, 0, 32, 32)).copy()
+        else:
+            self.image = self.spritesheet.subsurface((32, 0, 32, 32)).copy()
+        self.image = pg.transform.scale(self.image, (POWERUP_SIZE, POWERUP_SIZE)) #scales powerup icons
+        self.rect = self.image.get_rect()
+        self.rect.midtop = (x, y) #sets initial spawning position
+        self.pos = vec(self.rect.center)
+        self.vel = vec(0,0) #powerups start with no velocity until released
+    def update(self):
+        old_bottom = self.rect.bottom #stores bottom position before falling
+        #applies gravity without exceeding maximum falling speed
+        self.vel.y = min(self.vel.y + POWERUP_GRAV, POWERUP_MAX_SPEED)
+        self.pos.y += self.vel.y #moves powerup downward
+        self.rect.centery = self.pos.y #synchronizes rect with position
+        hits = pg.sprite.spritecollide(self, self.game.all_walls, False)
+        for wall in hits:
+            if old_bottom <= wall.rect.top: #checks if powerup landed on wall
+                self.rect.bottom = wall.rect.top #places powerup on top of wall
+                self.pos.y = self.rect.centery
+                self.vel.y = 0 #stops powerup from falling
+                break
+        #checks if either player touches powerup
+        for player in self.game.all_players:
+            if player.rect.inflate(-14, 0).colliderect(self.rect):
+                player.get_powerup(self.powerup_type) #activates powerup
+                self.game.pickup_snd.play() #plays collection sound
+                self.kill() #removes powerup from sprite group

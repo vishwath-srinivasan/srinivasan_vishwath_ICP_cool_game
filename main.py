@@ -22,6 +22,7 @@ from settings import * #imports everything from settings.py
 from sprites import * #imports everything from sprites.py
 from utils import *
 from math import floor
+from random import randint
 
 class Game: #initializing class Game
     def __init__(self):
@@ -63,6 +64,7 @@ class Game: #initializing class Game
         self.all_coins = pg.sprite.Group() #loads all the groups for all the types of objects
         self.all_particles = pg.sprite.Group()
         self.all_players = pg.sprite.Group()
+        self.all_powerups = pg.sprite.Group()
 
         for row, tiles in enumerate(self.map.data): #uses enumeration to iterate through each letter to put respective thing on map
             for col, tile in enumerate(tiles):
@@ -80,6 +82,16 @@ class Game: #initializing class Game
                 if tile == "B":
                     self.player2 = Player(self, col, row, "player2_spritesheet.png", BLUE_CONTROLS)
         self.ball = Ball(self, self.player1) #red player starts with the ball
+        self.next_powerup = pg.time.get_ticks() + randint(POWERUP_MIN_SPAWN, POWERUP_MAX_SPAWN) #chooses a random spawning time for powerups to fall
+    def spawn_powerup(self):
+        now = pg.time.get_ticks()
+        if now >= self.next_powerup:
+            if len(self.all_powerups) == 0: #only allows 1 uncollected powerup at a time
+                map_width = min(WIDTH, len(self.map.data[0]) * TILESIZE) #determines usable map width for falling positions
+                x = randint(TILESIZE * 2, map_width - TILESIZE * 2) #generates random x position
+                powerup_type = POWERUP_TYPES[randint(0, len(POWERUP_TYPES) - 1)] #randomly selects powerup type
+                Powerup(self, x, TILESIZE, powerup_type) #spawns powerup at top of screen
+            self.next_powerup = now + randint(POWERUP_MIN_SPAWN, POWERUP_MAX_SPAWN) #chooses next powerup time
     def run(self):
         self.playing = True
         while self.playing: #will always be True until user exits game where self.running will become False
@@ -118,6 +130,7 @@ class Game: #initializing class Game
         pg.display.flip() #shows everything that was just drawn
     def update(self):
         self.all_sprites.update() #updates the position of all sprites
+        self.spawn_powerup() #checks if new powerup should spawn
 if __name__ == "__main__": #checks if we are in main.py and if we are in main.py, it will initialize Game
     g = Game()
 

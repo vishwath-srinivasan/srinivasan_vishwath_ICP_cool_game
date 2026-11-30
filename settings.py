@@ -51,3 +51,14 @@ BACKBOARD_GRIP = 0.9 #speed kept when ball is sliding off of backboard
 #scoring settings
 HOOP_SCORE_HALF = 12 #pixels distance of how far ball has to be from rim to score
 THREE_POINT_DISTANCE = 300 #pixel distance from hoop from 3 point line
+
+#powerup settings
+POWERUP_SIZE = 32
+POWERUP_GRAV = 0.5
+POWERUP_MAX_SPEED = 8
+POWERUP_MIN_SPAWN = 5000
+POWERUP_MAX_SPAWN = 9000
+POWERUP_DURATION = 5000
+POWERUP_HEIGHT_MULT = 1.5
+POWERUP_SPEED_MULT = 1.75
+POWERUP_TYPES = ["height", "speed"]
