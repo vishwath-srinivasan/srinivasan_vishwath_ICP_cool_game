@@ -161,12 +161,43 @@ class Player(Sprite): #creates class Player
             self.vel.x = 0
         if abs(self.vel.y) < 0.1:
             self.vel.y = 0
-        self.pos += self.vel + 0.5 * self.acc
-        self.hit_rect.centerx = self.pos.x
-        collide_with_walls(self, self.game.all_walls, 'x')
-        self.hit_rect.centery = self.pos.y
-        if collide_with_walls(self, self.game.all_walls, 'y'):
-            self.jumping = False
+        dx = self.vel.x + 0.5 * self.acc.x #splits horizontal movement into smaller steps to prevent clipping
+        dy = self.vel.y + 0.5 * self.acc.y #splits vertical movement into smaller steps to prevent clipping
+        x_steps = int(abs(dx) / 8) + 1
+        for i in range(x_steps):
+            self.pos.x += dx / x_steps
+            self.hit_rect.centerx = round(self.pos.x)
+            hits = pg.sprite.spritecollide(self, self.game.all_walls, False, collide_hit_rect)
+            if hits:
+                if dx > 0:
+                    for hit in hits: #handles collision when falling
+                        self.hit_rect.right = min(self.hit_rect.right, hit.rect.left)
+                elif dx < 0:
+                    for hit in hits: #handles collision when jumping upward
+                        self.hit_rect.left = max(self.hit_rect.left, hit.rect.right)
+                #updates position and stops vertical movement
+                self.pos.x = self.hit_rect.centerx
+                self.vel.x = 0
+                break
+        y_steps = int(abs(dy) / 8) + 1
+        for i in range(y_steps):
+            self.pos.y += dy / y_steps
+            self.hit_rect.centery = round(self.pos.y)
+            hits = pg.sprite.spritecollide(self, self.game.all_walls, False, collide_hit_rect)
+            if hits:
+                if dy > 0:
+                    #lands the player above the floor
+                    for hit in hits:
+                        self.hit_rect.bottom = min(self.hit_rect.bottom, hit.rect.top)
+                    self.jumping = False
+                elif dy < 0:
+                    #prevents the player from clipping through the ceiling
+                    for hit in hits:
+                        self.hit_rect.top = max(self.hit_rect.top, hit.rect.bottom)
+                self.pos.y = self.hit_rect.centery
+                self.vel.y = 0
+                break
+        #synchronizes player's sprite with hitbox
         self.rect.centerx = self.hit_rect.centerx
         self.rect.bottom = self.hit_rect.bottom + PLAYER_FEET_GAP #moves player down 5 pixels
 
