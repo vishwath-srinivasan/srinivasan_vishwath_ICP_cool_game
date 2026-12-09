@@ -222,13 +222,51 @@ class Ball(Sprite):
         self.rect.center = (self.owner.rect.left + bx, self.owner.rect.top + by)
         self.pos = vec(self.rect.center)
     def shoot(self):
+        self.follow_owner()
         if self.owner.facing_left:
             direction = -1
         else:
             direction = 1
-        self.vel = vec(direction * BALL_SHOT[0], BALL_SHOT[1])
-        self.shooter = self.owner #shooter is person with the ball
-        self.shot_x = self.owner.hit_rect.centerx #tracks where shot came from
+
+        target = None
+        closest = None
+        target_distance = float("inf")
+        closest_distance = float("inf")
+
+        #finding closest hoop in direction player is facing
+        for hoop in self.game.all_hoops:
+            dx = hoop.rim.x - self.owner.hit_rect.centerx
+            distance = abs(dx)
+            if distance < closest_distance:
+                closest = hoop
+                closest_distance = distance
+            if dx * direction >= 0 and distance < target_distance:
+                target = hoop
+                target_distance = distance
+        #aiming at nearest hoop if neither hoop is in front
+        if target is None:
+            target = closest
+        if target is None:
+            self.vel = vec(direction * BALL_SHOT[0], BALL_SHOT[1])
+        else:
+            dx = target.rim.x - self.pos.x
+            dy = target.rim.y - self.pos.y
+            #longer shots have higher arcs
+            clearance = min(145, 40 + abs(dx) * 0.16)
+            apex_y = min(self.pos.y, target.rim.y) - clearance
+            #prevents shot from hitting top of map
+            apex_y = max(TILESIZE + BALL_SIZE / 2 + 4, apex_y)
+            #calculates how long ball rises and falls
+            rise_time = sqrt(2 * max(0, self.pos.y - apex_y) / BALL_GRAV)
+            fall_time = sqrt(2 * max(0, target.rim.y - apex_y) / BALL_GRAV)
+            frames = max(1, round(rise_time + fall_time))
+            #calculates velocities while accounting for gravity and air resistance
+            drag_sum = BALL_AIR_DRAG * (1 - BALL_AIR_DRAG ** frames) / (1 - BALL_AIR_DRAG)
+            vx = dx / drag_sum
+            vy = dy / frames - BALL_GRAV * (frames + 1) / 2
+            self.vel = vec(vx, vy)
+        self.shooter = self.owner
+        self.shot_x = self.owner.hit_rect.centerx
         self.owner = None
         self.release_time = pg.time.get_ticks()
     def hit_backboard(self):
@@ -288,7 +326,7 @@ class Ball(Sprite):
         old_x = self.rect.centerx
         old_y = self.rect.centery
         self.vel.y = min(self.vel.y + BALL_GRAV, BALL_MAX_SPEED)
-        self.vel.x *= 0.99
+        self.vel.x *= BALL_AIR_DRAG
         self.pos.x += self.vel.x
         self.rect.centerx = self.pos.x
         hit = pg.sprite.spritecollideany(self, self.game.all_walls)
@@ -370,35 +408,40 @@ class Hoop(Sprite):
         self.rect = self.image.get_rect() #creates the rectangle based on the size of the final image
         self.pos = vec(x*TILESIZE, y*TILESIZE)
         self.rect.midbottom = (x*TILESIZE + TILESIZE/2, y*TILESIZE) #places hoop on top of "H" tile in level1.txt
-        k = HOOP_WIDTH / 100
-        scaled_backboard = []
-        for value in HOOP_BACKBOARD:
-            scaled_backboard.append(value * k) #scaling the backboard
-        bx, by, bw, bh = scaled_backboard
-        scaled_rim = []
-        for value in HOOP_RIM: #scaling the rim (mainly for collision)
-            scaled_rim.append(value * k)
-        rx, ry = scaled_rim
+        #scales width and height
+        kx = HOOP_WIDTH / 100
+        ky = HOOP_HEIGHT / 300
+        #backboard scales
+        bx, by, bw, bh = HOOP_BACKBOARD
+        bx *= kx
+        by *= ky
+        bw *= kx
+        bh *= ky
+        #scale rims
+        rx, ry = HOOP_RIM
+        rx *= kx
+        ry *= ky
         if flipped:
             bx = HOOP_WIDTH - bx - bw
             rx = HOOP_WIDTH - rx
         self.backboard = pg.Rect(round(self.rect.left + bx), round(self.rect.top + by), round(bw), round(bh))
         self.rim = vec(self.rect.left + rx, self.rect.top + ry)
-        self.score_range = HOOP_SCORE_HALF * k
+        self.score_range = HOOP_SCORE_HALF * kx
         if flipped:
             self.three_line_x = self.rim.x - THREE_POINT_DISTANCE
         else:
             self.three_line_x = self.rim.x + THREE_POINT_DISTANCE
-        scaled_front = []
-        for value in HOOP_FRONT:
-            scaled_front.append(value*k)
-        fx, fy, fw, fh = scaled_front
+        #scaling front of rim
+        fx, fy, fw, fh, = HOOP_FRONT
+        fx *= kx
+        fy *= ky
+        fw *= kx
+        fh *= ky
         if flipped:
             fx = HOOP_WIDTH - fx - fw
         front_rect = pg.Rect(round(fx), round(fy), round(fw), round(fh))
         self.front = self.image.subsurface(front_rect).copy()
         self.front_pos = (self.rect.left + front_rect.left, self.rect.top + front_rect.top)
-
 class Powerup(Sprite): #creates falling powerups
     def __init__(self, game, x, y, powerup_type):
         self.groups = game.all_sprites, game.all_powerups
