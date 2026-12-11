@@ -8,6 +8,8 @@ from random import randint
 
 vec = pg.math.Vector2
 
+#used AI to help wtih shooting and defense mechanism
+
 def collide_hit_rect(one, two):
     return one.hit_rect.colliderect(two.rect)
 
@@ -313,7 +315,11 @@ class Ball(Sprite):
                         points = 3
                     else:
                         points = 2
-                    self.shooter.points += points
+                    if hoop.side == self.shooter.hoop_side: #if scored on their designated hoop
+                        scorer = self.shooter
+                    else: #scored on opponent's hoop
+                        scorer = self.shooter.opponent
+                    scorer.points += points
                     self.shooter = None
                     self.rect.center = (cross_x, hoop.rim.y)
                     self.pos = vec(self.rect.center)
@@ -405,6 +411,9 @@ class Hoop(Sprite):
         flipped = x >= len(game.map.data[0]) /2 
         if flipped: #checks if hoop will be placed on the right side, so it can mirror the hoop
             self.image = pg.transform.flip(self.image, True, False) #flips image across the vertical axis
+            self.side = "right"
+        else:
+            self.side = "left"
         self.rect = self.image.get_rect() #creates the rectangle based on the size of the final image
         self.pos = vec(x*TILESIZE, y*TILESIZE)
         self.rect.midbottom = (x*TILESIZE + TILESIZE/2, y*TILESIZE) #places hoop on top of "H" tile in level1.txt

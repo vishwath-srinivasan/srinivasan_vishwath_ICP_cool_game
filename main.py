@@ -81,8 +81,12 @@ class Game: #initializing class Game
                     self.player1 = Player(self, col, row, "player1_spritesheet.png", RED_CONTROLS)
                 if tile == "B":
                     self.player2 = Player(self, col, row, "player2_spritesheet.png", BLUE_CONTROLS)
-        self.ball = Ball(self, self.player1) #red player starts with the ball
         self.next_powerup = pg.time.get_ticks() + randint(POWERUP_MIN_SPAWN, POWERUP_MAX_SPAWN) #chooses a random spawning time for powerups to fall
+        self.player1.hoop_side = RED_HOOP
+        self.player2.hoop_side = BLUE_HOOP
+        self.player1.opponent = self.player2
+        self.player2.opponent = self.player1
+        self.ball = Ball(self, self.player1) #red player starts with the ball
     def spawn_powerup(self):
         now = pg.time.get_ticks()
         if now >= self.next_powerup:
@@ -124,9 +128,14 @@ class Game: #initializing class Game
         self.all_sprites.draw(self.screen) #everything will be drawn on the screen
         for hoop in self.all_hoops:
             self.screen.blit(hoop.front, hoop.front_pos) #drawing 3 point line
+            if hoop.side == self.player1.hoop_side: #labels whose hoop it is
+                owner = "RED"
+            else:
+                owner = "BLUE"
+            self.draw_text(owner, 20, WHITE, hoop.rim.x, hoop.backboard.top - 26)
         self.draw_text("FPS: " + str(floor(1/self.dt)), 24, WHITE, WIDTH/2, HEIGHT/4) #FPS on screen
         self.draw_text("Red: " + str(self.player1.points), 24, WHITE, WIDTH/2 - 150, HEIGHT/6)
-        self.draw_text("Blue: " + str(self.player2.points), 24, WHITE, WIDTH/2 + 150, HEIGHT/6)
+        self.draw_text("Blue: " + str(self.player2.points), 24, WHITE, WIDTH/2 + 150, HEIGHT/6) #player scores
         pg.display.flip() #shows everything that was just drawn
     def update(self):
         self.all_sprites.update() #updates the position of all sprites

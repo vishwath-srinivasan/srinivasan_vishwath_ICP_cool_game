@@ -30,6 +30,8 @@ HOOP_HEIGHT = int(600 * HOOP_HEIGHT_SCALE)
 HOOP_BACKBOARD = (44, 17, 20, 58)
 HOOP_RIM = (76, 76)
 HOOP_FRONT = (59, 73, 33, 10) #x, y, width, height of front part of rim
+RED_HOOP = "left"
+BLUE_HOOP = "right"
 
 #player controls
 RED_CONTROLS = {"left": pg.K_a, "right": pg.K_d, "jump": pg.K_w, "shoot": pg.K_f} #dictionary for player red controls
