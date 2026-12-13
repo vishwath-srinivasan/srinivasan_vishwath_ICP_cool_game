@@ -64,6 +64,14 @@ class Player(Sprite): #creates class Player
         self.height_end = 0 #time when height powerup expires
         self.speed_end = 0 #time when speed powerup expires
         self.jump_pressed = False #jump key was pressed or not
+        self.charging = False #true while shoot key is held down
+        self.meter_start = 0 #time the shoot key was pressed
+        self.meter_value = 0 #how full the meter is (0 to 1)
+        self.green_width = SHOT_GREEN_WIDTH_2 #size of current green zone
+        self.contested = False #true if opponent is close when shooting
+        self.feedback_text = "" #result text shown after shooting
+        self.feedback_color = WHITE
+        self.feedback_end = 0 #time when result text disappears
     def load_images(self): #gets all frames to animate from for sprite
         self.frames_r = [self.spritesheet.get_image(0, 0, 50, 150), #idle
                          self.spritesheet.get_image(50, 0, 50, 150), #run 1
@@ -89,12 +97,13 @@ class Player(Sprite): #creates class Player
         acceleration = PLAYER_ACC #sets acceleration to default player acceleration
         if now < self.speed_end: #checks if speed powerup is active
             acceleration *= POWERUP_SPEED_MULT
-        if keys[self.controls["left"]]:
-            self.acc.x = -acceleration
-            self.facing_left = True
-        if keys[self.controls["right"]]:
-            self.acc.x = acceleration
-            self.facing_left = False
+        if not self.charging: #feet are set whle shooting, so you can't run during your shot
+            if keys[self.controls["left"]]:
+                self.acc.x = -acceleration
+                self.facing_left = True
+            if keys[self.controls["right"]]:
+                self.acc.x = acceleration
+                self.facing_left = False
         if jump_pressed and not self.jump_pressed: #only jumps when key is pressed once
             self.jump()
         self.jump_pressed = jump_pressed #stores key state for next frame
@@ -115,9 +124,79 @@ class Player(Sprite): #creates class Player
     def is_jumping(self):
         if self.vel.y >= 0 and self.on_ground(): 
             self.jumping = False #if going back down, Player is not jumping --> jumping = False
-    def shoot(self):
-        if self.game.ball.owner is self: #if you're shooting, it will check if you have the ball or not
-            self.game.ball.shoot() #shoots ball
+    def target_hoop(self): #the hoop this player is shooting at (closest one they are facing)
+        if self.facing_left:
+            direction = -1
+        else:
+            direction = 1
+        target = None
+        closest = None
+        for hoop in self.game.all_hoops:
+            dx = hoop.rim.x - self.hit_rect.centerx
+            if closest is None or abs(dx) < abs(closest.rim.x - self.hit_rect.centerx):
+                closest = hoop
+            if dx * direction >= 0 and (target is None or abs(dx) < abs(target.rim.x - self.hit_rect.centerx)):
+                target = hoop
+        if target is None: #no hoop in front, so aim at the closest one
+            return closest
+        return target
+    def update_green_zone(self): #green zone gets smaller for 3s and when guarded
+        hoop = self.target_hoop()
+        if hoop and abs(self.hit_rect.centerx - hoop.rim.x) >= THREE_POINT_DISTANCE:
+            width = SHOT_GREEN_WIDTH_3
+        else:
+            width = SHOT_GREEN_WIDTH_2
+        opp = self.opponent
+        self.contested = abs(opp.hit_rect.centerx - self.hit_rect.centerx) < CONTEST_DISTANCE and abs(opp.hit_rect.centery - self.hit_rect.centery) < CONTEST_DISTANCE
+        if self.contested:
+            width *= SHOT_CONTEST_MULT
+        self.green_width = width
+    def shoot(self): #shoot key pressed: start filling the shot meter
+        if self.game.ball.owner is self and not self.charging: #if you're shooting, it will check if you have the ball or not
+            self.charging = True
+            self.meter_start = pg.time.get_ticks()
+            self.meter_value = 0
+            self.feedback_end = 0
+            self.update_green_zone()
+    def release_shot(self): #shoot key released: shot power depends on timing
+        if not self.charging:
+            return
+        self.charging = False
+        if self.game.ball.owner is not self:
+            return
+        self.update_green_zone()
+        error = self.meter_value - SHOT_GREEN_CENTER #negative = early, positive = late
+        half = self.green_width / 2
+        if abs(error) <= half: #released in the green = perfect shot
+            power = 1
+            self.feedback_text = "PERFECT!"
+            self.feedback_color = METER_GREEN
+        else:
+            if error > 0:
+                sign = 1
+            else:
+                sign = -1
+            beyond = abs(error) - half #how far outside the green zone the release was
+            #early shots come up short, late shots fly long
+            power = 1 + sign * (SHOT_MISS_BASE + beyond * SHOT_MISS_SCALE) + randint(-100, 100) / 100 * SHOT_JITTER
+            power = max(0.45, min(1.5, power)) #keeps really bad shots as airballs instead of throwing backwards
+            if sign > 0:
+                timing = "LATE"
+            else:
+                timing = "EARLY"
+            if beyond < 0.04:
+                self.feedback_text = "SLIGHTLY " + timing
+                self.feedback_color = YELLOW
+            else:
+                if beyond > 0.2:
+                    self.feedback_text = "VERY " + timing
+                else:
+                    self.feedback_text = timing
+                self.feedback_color = RED
+        if self.contested:
+            self.feedback_text += " (CONTESTED)"
+        self.feedback_end = pg.time.get_ticks() + SHOT_FEEDBACK_TIME
+        self.game.ball.shoot(power) #shoots ball
     def animate(self):
         now = pg.time.get_ticks()
         if now - self.last_update > 100: #checks if time between last update is greater than 350 ms
@@ -151,8 +230,36 @@ class Player(Sprite): #creates class Player
             self.height_end = now + POWERUP_DURATION
         elif powerup_type == "speed":
             self.speed_end = now + POWERUP_DURATION
+    def update_meter(self):
+        if self.charging:
+            if self.game.ball.owner is not self: #cancels meter if ball is lost
+                self.charging = False
+                return
+            self.meter_value = min(1, (pg.time.get_ticks() - self.meter_start) / SHOT_METER_TIME)
+            self.update_green_zone()
+            if self.meter_value >= 1: #held too long, ball is forced out (very late)
+                self.release_shot()
+    def draw_meter(self, screen): #draws horizontal shot meter above player's head
+        now = pg.time.get_ticks()
+        if not self.charging and now >= self.feedback_end:
+            return
+        x = self.rect.centerx - METER_WIDTH // 2
+        y = self.rect.top - 30
+        pg.draw.rect(screen, DARK_GRAY, (x, y, METER_WIDTH, METER_HEIGHT)) #background of meter
+        green_left = x + (SHOT_GREEN_CENTER - self.green_width / 2) * METER_WIDTH
+        pg.draw.rect(screen, METER_GREEN, (round(green_left), y, max(2, round(self.green_width * METER_WIDTH)), METER_HEIGHT)) #green zone
+        fill = round(self.meter_value * METER_WIDTH)
+        if self.charging:
+            fill_surface = pg.Surface((max(1, fill), METER_HEIGHT), pg.SRCALPHA)
+            fill_surface.fill((255, 255, 255, 110)) #see-through fill so the green zone still shows
+            screen.blit(fill_surface, (x, y))
+        pg.draw.rect(screen, WHITE, (x + fill - 2, y - 3, 4, METER_HEIGHT + 6)) #needle showing current/release point
+        pg.draw.rect(screen, WHITE, (x - 1, y - 1, METER_WIDTH + 2, METER_HEIGHT + 2), 1) #outline
+        if not self.charging and self.feedback_text:
+            self.game.draw_text(self.feedback_text, 16, self.feedback_color, self.rect.centerx, y - 20)
     def update(self):
         self.animate()
+        self.update_meter()
         self.is_jumping()
         self.acc = vec(0,PLAYER_GRAV)
         self.get_keys() #waits for input from games
@@ -223,7 +330,8 @@ class Ball(Sprite):
         bx, by = self.owner.ball_anchor
         self.rect.center = (self.owner.rect.left + bx, self.owner.rect.top + by)
         self.pos = vec(self.rect.center)
-    def shoot(self):
+    def shoot(self, power = 1):
+        #power comes from shot meter: 1 = perfect, below 1 = short (early), above 1 = long (late)
         self.follow_owner()
         if self.owner.facing_left:
             direction = -1
@@ -267,6 +375,7 @@ class Ball(Sprite):
             vx = dx / drag_sum
             vy = dy / frames - BALL_GRAV * (frames + 1) / 2
             self.vel = vec(vx, vy)
+        self.vel *= power #bad timing changes how hard the ball is thrown
         self.shooter = self.owner
         self.shot_x = self.owner.hit_rect.centerx
         self.owner = None
@@ -416,7 +525,7 @@ class Hoop(Sprite):
             self.side = "left"
         self.rect = self.image.get_rect() #creates the rectangle based on the size of the final image
         self.pos = vec(x*TILESIZE, y*TILESIZE)
-        self.rect.midbottom = (x*TILESIZE + TILESIZE/2, y*TILESIZE) #places hoop on top of "H" tile in level1.txt
+        self.rect.midbottom = (x*TILESIZE + TILESIZE/2, y*TILESIZE) #places hoop on top of "H" tile in map.txt
         #scales width and height
         kx = HOOP_WIDTH / 100
         ky = HOOP_HEIGHT / 300

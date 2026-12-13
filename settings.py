@@ -1,9 +1,9 @@
 import pygame as pg
 
-WIDTH = 1024
-HEIGHT = 768
+WIDTH = 1600
+HEIGHT = 900
 TILESIZE = 32
-TITLE = "Best game evah!!!"
+TITLE = "Ballistic Basketball"
 FPS = 30
 
 #Colors in rgb format
@@ -55,6 +55,23 @@ BACKBOARD_GRIP = 0.9 #speed kept when ball is sliding off of backboard
 #scoring settings
 HOOP_SCORE_HALF = 14 #pixels distance of how far ball has to be from rim to score
 THREE_POINT_DISTANCE = 300 #pixel distance from hoop from 3 point line
+
+#shooting bar settings
+SHOT_METER_TIME = 700
+SHOT_GREEN_CENTER = 0.82
+SHOT_GREEN_WIDTH_2 = 0.17
+SHOT_GREEN_WIDTH_3 = 0.115
+SHOT_CONTEST_MULT = 0.6
+CONTEST_DISTANCE = 110
+SHOT_MISS_BASE = 0.04
+SHOT_MISS_SCALE = 1.4
+SHOT_JITTER = 0.01
+SHOT_FEEDBACK_TIME = 1000
+METER_WIDTH = 90
+METER_HEIGHT = 12
+YELLOW = (255, 220, 0)
+DARK_GRAY = (40, 40, 40)
+METER_GREEN = (40, 220, 80)
 
 #powerup settings
 POWERUP_SIZE = 32

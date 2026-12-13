@@ -28,7 +28,7 @@ class Game: #initializing class Game
     def __init__(self):
         pg.init() #initializing pygame
         pg.mixer.init() #initializing pygame sound
-        self.screen = pg.display.set_mode((WIDTH, HEIGHT)) #setting screen size to 800x600 from settings.py
+        self.screen = pg.display.set_mode((WIDTH, HEIGHT), pg.FULLSCREEN | pg.SCALED) #full screen and scaled 1600x900 screen to fit on any computer screen
         print("game initialized...")
         pg.display.set_caption(TITLE) #changing window name to TITLE from settings.py
         self.running = True
@@ -57,7 +57,7 @@ class Game: #initializing class Game
                 self.high_score = 0
                 print("high score set to zero")
     def new(self):
-        self.load_data('level1.txt') #loads the map format from level1.txt
+        self.load_data('map.txt') #loads the map format from map.txt
         self.all_sprites = pg.sprite.Group()
         self.all_walls = pg.sprite.Group()
         self.all_hoops = pg.sprite.Group()
@@ -105,7 +105,8 @@ class Game: #initializing class Game
             self.update() #updates the movement of the white block
     def events(self):
         for event in pg.event.get():
-            if event.type == pg.QUIT:
+            quit_pressed = event.type == pg.KEYDOWN and event.key == pg.K_ESCAPE #full screen has no X button, so quit key is escape key
+            if event.type == pg.QUIT or quit_pressed:
                 if self.score > self.high_score: #checks if current game score is higher than the high_score. if it is, it will overwrite the high score. otherwise, it will stay the same.
                     with open(path.join(self.game_dir, self.game_save_file), 'w') as f:
                         f.write(str(self.score))
@@ -115,7 +116,11 @@ class Game: #initializing class Game
             if event.type == pg.KEYDOWN:
                 for player in self.all_players:
                     if event.key == player.controls["shoot"]:
-                        player.shoot()
+                        player.shoot() #starts filling the shot meter
+            if event.type == pg.KEYUP:
+                for player in self.all_players:
+                    if event.key == player.controls["shoot"]:
+                        player.release_shot() #letting go of the key shoots the ball
     def draw_text(self, text, size, color, x, y): #sets our text size, font, and everything, so we can put text
         font_name = pg.font.match_font('arial')
         font = pg.font.Font(font_name, size)
@@ -133,6 +138,8 @@ class Game: #initializing class Game
             else:
                 owner = "BLUE"
             self.draw_text(owner, 20, WHITE, hoop.rim.x, hoop.backboard.top - 26)
+        for player in self.all_players:
+            player.draw_meter(self.screen) #draws shot meter above player's head while shooting
         self.draw_text("FPS: " + str(floor(1/self.dt)), 24, WHITE, WIDTH/2, HEIGHT/4) #FPS on screen
         self.draw_text("Red: " + str(self.player1.points), 24, WHITE, WIDTH/2 - 150, HEIGHT/6)
         self.draw_text("Blue: " + str(self.player2.points), 24, WHITE, WIDTH/2 + 150, HEIGHT/6) #player scores
