@@ -131,6 +131,54 @@ class Game: #initializing class Game
         text_rect = text_surface.get_rect()
         text_rect.midtop = (x,y)
         self.screen.blit(text_surface, text_rect) #puts it on screen
+    def show_start_screen(self): #instructions screen that shows before the game starts
+        lines = [
+        ("BALLISTIC BASKETBALL", 64, YELLOW),
+        ("", 10, WHITE),
+        ("GOAL", 30, YELLOW),
+        ("Score more points than your opponent. Red shoots on the RED hoop, Blue shoots on the BLUE hoop.", 22, WHITE),
+        ("Scoring on the wrong hoop gives the points to your opponent. Shots from far away are worth 3.", 22, WHITE),
+        ("", 10, WHITE),
+        ("CONTROLS", 30, YELLOW),
+        ("Red:  A / D to move,  W to jump,  F to shoot", 22, WHITE),
+        ("Blue:  Left / Right arrows to move,  Up arrow to jump,  L to shoot", 22, WHITE),
+        ("", 10, WHITE),
+        ("SHOOTING", 30, YELLOW),
+        ("Hold your shoot key to fill the meter, then let go when the needle is in the GREEN zone.", 22, WHITE),
+        ("Too early and the shot comes up short. Too late and it flies long. You can't move while shooting.", 22, WHITE),
+        ("The green zone is smaller on 3 pointers and when your opponent is guarding you.", 22, WHITE),
+        ("", 10, WHITE),
+        ("DEFENSE", 30, YELLOW),
+        ("Stand close to the shooter to make their shot harder.", 22, WHITE),
+        ("Jump into the ball while it's still going up to BLOCK the shot.", 22, WHITE),
+        ("Touch a loose ball to pick it up.", 22, WHITE),
+        ("", 10, WHITE),
+        ("SHOT CLOCK AND POWERUPS", 30, YELLOW),
+        ("You have " + str(SHOT_CLOCK_TIME // 1000) + " seconds to shoot or the ball goes to your opponent.", 22, WHITE),
+        ("Grab falling powerups for super jump or super speed for " + str(POWERUP_DURATION // 1000) + " seconds.", 22, WHITE),
+        ("", 20, WHITE),
+        ("Press ENTER to start          Press ESC to quit", 30, YELLOW),
+    ]
+        waiting = True
+        while waiting:
+            self.clock.tick(FPS)
+            self.screen.fill(BGCOLOR)
+            y = 40
+            for text, size, color in lines: #draws each line under the last one
+                if text != "":
+                    self.draw_text(text, size, color, WIDTH/2, y)
+                y += size + 8
+            pg.display.flip()
+            for event in pg.event.get():
+                if event.type == pg.QUIT:
+                    waiting = False
+                    self.running = False
+                if event.type == pg.KEYDOWN:
+                    if event.key == pg.K_ESCAPE: #quits from the instructions screen
+                        waiting = False
+                        self.running = False
+                    if event.key == pg.K_RETURN: #starts the game
+                        waiting = False
     def draw(self):
         self.screen.fill(BGCOLOR) #tells the code which color to fill the background
         self.all_sprites.draw(self.screen) #everything will be drawn on the screen
@@ -167,7 +215,7 @@ class Game: #initializing class Game
         self.spawn_powerup() #checks if new powerup should spawn
 if __name__ == "__main__": #checks if we are in main.py and if we are in main.py, it will initialize Game
     g = Game()
-
+g.show_start_screen() #shows the instructions before the game starts
 while g.running: #keeps the window open forever
     g.new()
     g.run()
