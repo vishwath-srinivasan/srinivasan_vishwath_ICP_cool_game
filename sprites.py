@@ -72,6 +72,7 @@ class Player(Sprite): #creates class Player
         self.feedback_text = "" #result text shown after shooting
         self.feedback_color = WHITE
         self.feedback_end = 0 #time when result text disappears
+        self.block_text_end = 0 #time when "BLOCKED!" text disappears
     def load_images(self): #gets all frames to animate from for sprite
         self.frames_r = [self.spritesheet.get_image(0, 0, 50, 150), #idle
                          self.spritesheet.get_image(50, 0, 50, 150), #run 1
@@ -330,6 +331,12 @@ class Ball(Sprite):
         bx, by = self.owner.ball_anchor
         self.rect.center = (self.owner.rect.left + bx, self.owner.rect.top + by)
         self.pos = vec(self.rect.center)
+    def give_to(self, player): #gives the ball to a player and restarts the shot clock
+        self.owner = player
+        self.shooter = None
+        self.vel = vec(0,0)
+        self.game.shot_clock_on = True
+        self.game.shot_clock_end = pg.time.get_ticks() + SHOT_CLOCK_TIME
     def shoot(self, power = 1):
         #power comes from shot meter: 1 = perfect, below 1 = short (early), above 1 = long (late)
         self.follow_owner()
@@ -380,6 +387,25 @@ class Ball(Sprite):
         self.shot_x = self.owner.hit_rect.centerx
         self.owner = None
         self.release_time = pg.time.get_ticks()
+        self.game.shot_clock_on = False #shot clock stops once the shot is up
+    def check_block(self):
+        if self.shooter is None: #only shots can be blocked
+            return
+        if self.vel.y >= 0: #can only block the ball on the way up (no goaltending)
+            return
+        defender = self.shooter.opponent
+        if defender.on_ground(): #defender has to jump to block
+            return
+        if defender.rect.inflate(-14, 0).colliderect(self.rect):
+            #swats the ball back the way it came
+            if self.vel.x > 0:
+                self.vel.x = -BLOCK_KNOCK_X
+            else:
+                self.vel.x = BLOCK_KNOCK_X
+            self.vel.y = BLOCK_KNOCK_Y
+            self.shooter = None #blocked shot can't score
+            self.release_time = pg.time.get_ticks() #nobody can grab it right away
+            defender.block_text_end = pg.time.get_ticks() + BLOCK_TEXT_TIME
     def hit_backboard(self):
         for hoop in self.game.all_hoops:
             board = hoop.backboard #creates a hitbox for every backboard of every hoop
@@ -466,13 +492,12 @@ class Ball(Sprite):
                 self.vel.y = 0
                 self.vel.x *= 0.8
         self.hit_backboard() #bounces off backboard if in contact
+        self.check_block() #checks if the defender blocked the shot
         self.check_score(old_x, old_y) #checks if ball dropped through the rim
         if pg.time.get_ticks() - self.release_time > BALL_PICKUP_DELAY: #player can pick up loose ball if pickup delay has passed
             for player in self.game.all_players:
                 if player.rect.inflate(-14, 0).colliderect(self.rect):
-                    self.owner = player
-                    self.shooter = None
-                    self.vel = vec(0,0)
+                    self.give_to(player)
                     break
 
 class Wall(Sprite):

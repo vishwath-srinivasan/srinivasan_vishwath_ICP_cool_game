@@ -21,7 +21,7 @@ from os import path
 from settings import * #imports everything from settings.py
 from sprites import * #imports everything from sprites.py
 from utils import *
-from math import floor
+from math import floor, ceil
 from random import randint
 
 class Game: #initializing class Game
@@ -87,6 +87,9 @@ class Game: #initializing class Game
         self.player1.opponent = self.player2
         self.player2.opponent = self.player1
         self.ball = Ball(self, self.player1) #red player starts with the ball
+        self.shot_clock_on = True #shot clock only runs while someone is holding the ball
+        self.shot_clock_end = pg.time.get_ticks() + SHOT_CLOCK_TIME
+        self.violation_end = 0 #time when "SHOT CLOCK VIOLATION" text disappears
     def spawn_powerup(self):
         now = pg.time.get_ticks()
         if now >= self.next_powerup:
@@ -140,11 +143,26 @@ class Game: #initializing class Game
             self.draw_text(owner, 20, WHITE, hoop.rim.x, hoop.backboard.top - 26)
         for player in self.all_players:
             player.draw_meter(self.screen) #draws shot meter above player's head while shooting
+            if pg.time.get_ticks() < player.block_text_end:
+                self.draw_text("BLOCKED!", 24, YELLOW, player.rect.centerx, player.rect.top - 60)
+        now = pg.time.get_ticks()
+        time_left = self.shot_clock_end - now
+        if self.shot_clock_on and time_left <= SHOT_CLOCK_WARNING: #countdown during last 5 seconds
+            self.draw_text(str(ceil(time_left / 1000)), 48, WHITE, WIDTH/2, HEIGHT/6 - 20)
+        if now < self.violation_end:
+            self.draw_text("SHOT CLOCK VIOLATION", 36, YELLOW, WIDTH/2, HEIGHT/3)
         self.draw_text("FPS: " + str(floor(1/self.dt)), 24, WHITE, WIDTH/2, HEIGHT/4) #FPS on screen
         self.draw_text("Red: " + str(self.player1.points), 24, WHITE, WIDTH/2 - 150, HEIGHT/6)
         self.draw_text("Blue: " + str(self.player2.points), 24, WHITE, WIDTH/2 + 150, HEIGHT/6) #player scores
         pg.display.flip() #shows everything that was just drawn
+    def check_shot_clock(self):
+        if self.shot_clock_on and self.ball.owner and pg.time.get_ticks() >= self.shot_clock_end:
+            holder = self.ball.owner
+            holder.charging = False #cancels a shot that was being charged
+            self.ball.give_to(holder.opponent) #other player gets the ball
+            self.violation_end = pg.time.get_ticks() + VIOLATION_TEXT_TIME
     def update(self):
+        self.check_shot_clock() #gives ball to other player if shot clock runs out
         self.all_sprites.update() #updates the position of all sprites
         self.spawn_powerup() #checks if new powerup should spawn
 if __name__ == "__main__": #checks if we are in main.py and if we are in main.py, it will initialize Game

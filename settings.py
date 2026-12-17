@@ -73,6 +73,16 @@ YELLOW = (255, 220, 0)
 DARK_GRAY = (40, 40, 40)
 METER_GREEN = (40, 220, 80)
 
+#blocking settings
+BLOCK_KNOCK_X = 14 #how fast the ball gets swatted sideways when blocked
+BLOCK_KNOCK_Y = -12 #how fast the ball pops up when blocked
+BLOCK_TEXT_TIME = 1000 #ms the "BLOCKED!" text stays on screen
+
+#shot clock settings
+SHOT_CLOCK_TIME = 12000 #ms you have to shoot after getting the ball (12 seconds)
+SHOT_CLOCK_WARNING = 5000 #countdown shows on screen during the last 5 seconds
+VIOLATION_TEXT_TIME = 1500 #ms the "SHOT CLOCK VIOLATION" text stays on screen
+
 #powerup settings
 POWERUP_SIZE = 32
 POWERUP_GRAV = 0.5
