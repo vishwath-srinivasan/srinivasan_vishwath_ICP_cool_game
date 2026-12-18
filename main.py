@@ -203,6 +203,8 @@ class Game: #initializing class Game
         self.draw_text("Red: " + str(self.player1.points), 24, WHITE, WIDTH/2 - 150, HEIGHT/6)
         self.draw_text("Blue: " + str(self.player2.points), 24, WHITE, WIDTH/2 + 150, HEIGHT/6) #player scores
         pg.display.flip() #shows everything that was just drawn
+    #AI helped me code this method. If a player holds the ball for more than 12 seconds without shooting, the ball goes to the other player.
+    #I learned how to use a saved end time to make a countdown timer in pygame.
     def check_shot_clock(self):
         if self.shot_clock_on and self.ball.owner and pg.time.get_ticks() >= self.shot_clock_end:
             holder = self.ball.owner

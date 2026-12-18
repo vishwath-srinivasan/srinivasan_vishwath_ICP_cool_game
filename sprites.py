@@ -125,6 +125,8 @@ class Player(Sprite): #creates class Player
     def is_jumping(self):
         if self.vel.y >= 0 and self.on_ground(): 
             self.jumping = False #if going back down, Player is not jumping --> jumping = False
+    #AI helped me code this method. It finds which hoop the player is shooting at by picking the closest hoop in the direction they are facing.
+    #I learned how to loop through a group of sprites and keep track of the closest one using abs() for distance.
     def target_hoop(self): #the hoop this player is shooting at (closest one they are facing)
         if self.facing_left:
             direction = -1
@@ -141,6 +143,8 @@ class Player(Sprite): #creates class Player
         if target is None: #no hoop in front, so aim at the closest one
             return closest
         return target
+    #AI helped me code this method. It sets how big the green zone on the shot meter is, making it smaller for 3 pointers and when the opponent is close.
+    #I learned how to compare the positions of two sprites to check if one is guarding the other.
     def update_green_zone(self): #green zone gets smaller for 3s and when guarded
         hoop = self.target_hoop()
         if hoop and abs(self.hit_rect.centerx - hoop.rim.x) >= THREE_POINT_DISTANCE:
@@ -152,6 +156,8 @@ class Player(Sprite): #creates class Player
         if self.contested:
             width *= SHOT_CONTEST_MULT
         self.green_width = width
+    #AI helped me code this method. When the shoot key is pressed, it starts filling the shot meter instead of shooting right away.
+    #I learned how to use pg.time.get_ticks() to remember when something started so I can measure how long a key is held.
     def shoot(self): #shoot key pressed: start filling the shot meter
         if self.game.ball.owner is self and not self.charging: #if you're shooting, it will check if you have the ball or not
             self.charging = True
@@ -159,6 +165,8 @@ class Player(Sprite): #creates class Player
             self.meter_value = 0
             self.feedback_end = 0
             self.update_green_zone()
+    #AI helped me code this method. When the shoot key is let go, it checks how close the release was to the green zone and changes the shot's power (early = short, late = long).
+    #I learned how to turn timing into a number that changes the game's physics, and why changing power works better than changing aim (long shots kept banking in off the backboard).
     def release_shot(self): #shoot key released: shot power depends on timing
         if not self.charging:
             return
@@ -231,6 +239,8 @@ class Player(Sprite): #creates class Player
             self.height_end = now + POWERUP_DURATION
         elif powerup_type == "speed":
             self.speed_end = now + POWERUP_DURATION
+    #AI helped me code this method. It fills the shot meter every frame based on how long the key has been held, and shoots automatically if the meter fills all the way.
+    #I learned how to turn time passed into a value from 0 to 1 and use min() so it never goes past full.
     def update_meter(self):
         if self.charging:
             if self.game.ball.owner is not self: #cancels meter if ball is lost
@@ -240,6 +250,8 @@ class Player(Sprite): #creates class Player
             self.update_green_zone()
             if self.meter_value >= 1: #held too long, ball is forced out (very late)
                 self.release_shot()
+    #AI helped me code this method. It draws the horizontal shot meter above the player's head, with the green zone, the needle, and the result text after the shot.
+    #I learned how to draw shapes with pg.draw.rect and how to make a see-through surface with pg.SRCALPHA.
     def draw_meter(self, screen): #draws horizontal shot meter above player's head
         now = pg.time.get_ticks()
         if not self.charging and now >= self.feedback_end:
@@ -331,6 +343,8 @@ class Ball(Sprite):
         bx, by = self.owner.ball_anchor
         self.rect.center = (self.owner.rect.left + bx, self.owner.rect.top + by)
         self.pos = vec(self.rect.center)
+    #AI helped me code this method. It gives the ball to a player and restarts the 12 second shot clock.
+    #I learned that putting repeated code into one method means I only have to change it in one place.
     def give_to(self, player): #gives the ball to a player and restarts the shot clock
         self.owner = player
         self.shooter = None
@@ -388,6 +402,8 @@ class Ball(Sprite):
         self.owner = None
         self.release_time = pg.time.get_ticks()
         self.game.shot_clock_on = False #shot clock stops once the shot is up
+    #AI helped me code this method. If the defender is in the air and touches the ball while it is still going up, the shot is blocked and the ball gets knocked back.
+    #I learned how to use colliderect for collisions and how checking velocity (going up vs down) can be used for game rules like goaltending.
     def check_block(self):
         if self.shooter is None: #only shots can be blocked
             return
